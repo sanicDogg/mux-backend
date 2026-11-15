@@ -2,9 +2,12 @@
 
 import { Hono } from 'hono';
 import { PushesService } from './pushes.service';
-import { globalEventEmitter } from '../events.controller';
+import { broadcast } from '../events.controller';
 import { createBatchHandler } from '../common/createBatchHandler';
-import { mapAndValidateDeviceState, SINGLE_DEVICE_ID } from '../common/deviceState.shared';
+import {
+  mapAndValidateDeviceState,
+  SINGLE_DEVICE_ID,
+} from '../common/deviceState.shared';
 import { DeviceStateService } from '../device-state/deviceState.service';
 import type { NotificationPayload } from '../../db/schema';
 import type { UnvalidatedDeviceState } from '../common/deviceState.shared';
@@ -64,15 +67,24 @@ pushesRouter.post(
       const { deviceState, ...pushData } = payload;
 
       await pushesService.savePush(pushData);
-      globalEventEmitter.emit('broadcast', { type: 'NOTIF', ...pushData });
+      broadcast({ ...pushData, type: 'NOTIF' });
 
       if (deviceState) {
-        await deviceStateService.saveDeviceState(deviceState);
-        globalEventEmitter.emit('broadcast', {
+        const { cleanState, newClipboardEntry } = await deviceStateService
+          .saveDeviceState(deviceState);
+
+        broadcast({
+          ...cleanState,
           type: 'DEVICE_STATE',
-          ...deviceState,
           deviceId: SINGLE_DEVICE_ID,
         });
+
+        if (newClipboardEntry) {
+          broadcast({
+            type: 'CLIPBOARD_UPDATED',
+            data: newClipboardEntry,
+          });
+        }
       }
     },
   }),
@@ -87,7 +99,7 @@ pushesRouter.get('/', async (c) => {
 // DELETE /pushes
 pushesRouter.delete('/', async (c) => {
   await pushesService.deleteAllPushes();
-  globalEventEmitter.emit('broadcast', { type: 'NOTIF_CLEAR_ALL' });
+  broadcast({ type: 'NOTIF_CLEAR_ALL' });
 
   return c.json({ success: true, message: 'All notifications deleted' });
 });
@@ -96,7 +108,7 @@ pushesRouter.delete('/', async (c) => {
 pushesRouter.delete('/:id', async (c) => {
   const id = c.req.param('id');
   await pushesService.deletePushById(id);
-  globalEventEmitter.emit('broadcast', { type: 'NOTIF_DELETED', id });
+  broadcast({ type: 'NOTIF_DELETED', id });
 
   return c.json({ success: true, message: `Notification ${id} deleted` });
 });

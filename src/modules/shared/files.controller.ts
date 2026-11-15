@@ -5,12 +5,17 @@ import { Readable } from 'stream';
 import { Hono } from 'hono';
 import { stream } from 'hono/streaming';
 import { filesService } from './files.service';
-import { globalEventEmitter } from '../events.controller';
+import { broadcast } from '../events.controller';
 import { AppError } from '../../honoHelpers';
+import type { BroadcastFileItem } from '../events.controller';
 
 export const filesRouter = new Hono();
 
-const mapFileToDto = (file: { id: string; name: string; size: number }) => ({
+const mapFileToDto = (file: {
+  id: string;
+  name: string;
+  size: number;
+}): BroadcastFileItem => ({
   id: file.id,
   name: file.name,
   size: file.size,
@@ -40,7 +45,7 @@ filesRouter.post('/upload', async (c) => {
     throw new AppError(400, 'Invalid files format');
   }
 
-  const resultFiles = [];
+  const resultFiles: BroadcastFileItem[] = [];
 
   for (const file of validFiles) {
     const dbFile = await filesService.saveSingleFile(file);
@@ -53,10 +58,7 @@ filesRouter.post('/upload', async (c) => {
     const fileData = mapFileToDto(dbFile);
     resultFiles.push(fileData);
 
-    globalEventEmitter.emit('broadcast', {
-      type: 'FILE_ADDED',
-      file: fileData,
-    });
+    broadcast({ type: 'FILE_ADDED', file: fileData });
   }
 
   if (resultFiles.length === 0) {
@@ -97,10 +99,7 @@ filesRouter.delete('/all', async (c) => {
     throw new AppError(500, 'Failed to clear storage');
   }
 
-  globalEventEmitter.emit('broadcast', {
-    type: 'FILE_LIST_UPDATED',
-    files: [],
-  });
+  broadcast({ type: 'FILE_LIST_UPDATED', files: [] });
 
   return c.json({ success: true, message: 'All files deleted successfully' });
 });
@@ -114,10 +113,7 @@ filesRouter.delete('/:id', async (c) => {
     throw new AppError(404, 'File not found');
   }
 
-  globalEventEmitter.emit('broadcast', {
-    type: 'FILE_DELETED',
-    fileId: id,
-  });
+  broadcast({ type: 'FILE_DELETED', fileId: id });
 
   return c.json({ success: true, message: 'File deleted successfully' });
 });

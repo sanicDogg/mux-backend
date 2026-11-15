@@ -2,7 +2,7 @@
 
 import { Hono } from 'hono';
 import { DeviceStateService } from './deviceState.service';
-import { globalEventEmitter } from '../events.controller';
+import { broadcast } from '../events.controller';
 import { createBatchHandler } from '../common/createBatchHandler';
 import {
   mapAndValidateDeviceState,
@@ -24,17 +24,17 @@ deviceStateRouter.post(
     logLabel: 'DeviceState API',
     validateAndMap: mapAndValidateDeviceState,
     onProcessItem: async (payload) => {
-      const { cleanState, newClipboardEntry } =
-        await deviceStateService.saveDeviceState(payload);
+      const { cleanState, newClipboardEntry } = await deviceStateService
+        .saveDeviceState(payload);
 
-      globalEventEmitter.emit('broadcast', {
-        type: 'DEVICE_STATE',
+      broadcast({
         ...cleanState,
+        type: 'DEVICE_STATE',
         deviceId: SINGLE_DEVICE_ID,
       });
 
       if (newClipboardEntry) {
-        globalEventEmitter.emit('broadcast', {
+        broadcast({
           type: 'CLIPBOARD_UPDATED',
           data: newClipboardEntry,
         });
@@ -53,10 +53,7 @@ deviceStateRouter.get('/', async (c) => {
 deviceStateRouter.delete('/', async (c) => {
   await deviceStateService.deleteDeviceState();
 
-  globalEventEmitter.emit('broadcast', {
-    type: 'DEVICE_STATE_DELETED',
-    deviceId: SINGLE_DEVICE_ID,
-  });
+  broadcast({ type: 'DEVICE_STATE_DELETED', deviceId: SINGLE_DEVICE_ID });
 
   return c.json({ success: true, message: 'Device state cleared' });
 });
@@ -64,10 +61,9 @@ deviceStateRouter.delete('/', async (c) => {
 // GET /device-state/clipboard
 deviceStateRouter.get('/clipboard', async (c) => {
   const rawLimit = Number(c.req.query('limit'));
-  const limit =
-    Number.isFinite(rawLimit) && rawLimit > 0
-      ? Math.min(rawLimit, MAX_CLIPBOARD_LIMIT)
-      : DEFAULT_CLIPBOARD_LIMIT;
+  const limit = Number.isFinite(rawLimit) && rawLimit > 0
+    ? Math.min(rawLimit, MAX_CLIPBOARD_LIMIT)
+    : DEFAULT_CLIPBOARD_LIMIT;
 
   const history = await deviceStateService.getClipboardHistory(limit);
   return c.json(history);
@@ -83,10 +79,7 @@ deviceStateRouter.delete('/clipboard/:id', async (c) => {
 
   await deviceStateService.deleteClipboardEntry(id);
 
-  globalEventEmitter.emit('broadcast', {
-    type: 'CLIPBOARD_ITEM_DELETED',
-    id,
-  });
+  broadcast({ type: 'CLIPBOARD_ITEM_DELETED', id });
 
   return c.json({ success: true, message: 'Clipboard item deleted' });
 });
@@ -95,7 +88,7 @@ deviceStateRouter.delete('/clipboard/:id', async (c) => {
 deviceStateRouter.delete('/clipboard', async (c) => {
   await deviceStateService.clearAllClipboard();
 
-  globalEventEmitter.emit('broadcast', {
+  broadcast({
     type: 'CLIPBOARD_ALL_CLEARED',
     deviceId: SINGLE_DEVICE_ID,
   });

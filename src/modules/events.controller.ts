@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { streamSSE } from 'hono/streaming';
 import { EventEmitter } from 'events';
 import { ClientManager } from '../honoHelpers';
+import type { CleanDeviceState, ClipboardEntry, NotificationPayload } from '../db/schema';
 
 export const globalEventsRouter = new Hono();
 export const globalEventEmitter = new EventEmitter();
@@ -51,3 +52,31 @@ globalEventsRouter.get('/connections', (c) => {
     clients: clientManager.getAll(),
   });
 });
+
+export interface BroadcastFileItem {
+  id: string;
+  name: string;
+  size: number;
+}
+
+// Global events registry
+export type BroadcastEvent =
+  // Device State & Clipboard
+  | ({ type: 'DEVICE_STATE'; deviceId: string } & CleanDeviceState)
+  | { type: 'DEVICE_STATE_DELETED'; deviceId: string }
+  | { type: 'CLIPBOARD_UPDATED'; data: ClipboardEntry }
+  | { type: 'CLIPBOARD_ITEM_DELETED'; id: number }
+  | { type: 'CLIPBOARD_ALL_CLEARED'; deviceId: string }
+  // Notifications (Pushes)
+  | ({ type: 'NOTIF' } & NotificationPayload)
+  | { type: 'NOTIF_CLEAR_ALL' }
+  | { type: 'NOTIF_DELETED'; id: string }
+  // Shared Files
+  | { type: 'FILE_ADDED'; file: BroadcastFileItem }
+  | { type: 'FILE_LIST_UPDATED'; files: BroadcastFileItem[] }
+  | { type: 'FILE_DELETED'; fileId: string };
+
+
+export function broadcast(event: BroadcastEvent): void {
+  globalEventEmitter.emit('broadcast', event);
+}

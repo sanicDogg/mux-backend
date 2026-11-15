@@ -75,3 +75,7 @@ export type IncomingDeviceState = DeviceStateSnapshot & {
 };
 
 export type DeviceStateSnapshot = Omit<DeviceStatePayload, 'deviceId'>;
+
+export type CleanDeviceState = Omit<DeviceStatePayload, 'deviceId' | 'type'> & {
+  type?: 'DEVICE_STATE';
+};
