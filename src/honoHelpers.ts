@@ -1,6 +1,7 @@
 import { Context } from 'hono';
 import { getConnInfo } from '@hono/node-server/conninfo';
 import type { EventEmitter } from 'events';
+import type { ContentfulStatusCode } from 'hono/utils/http-status';
 
 export function getClientIp(c: Context): string {
   const conn = getConnInfo(c);
@@ -54,5 +55,15 @@ export class ClientManager {
       this.activeClients.delete(clientId);
       this.ee.emit('broadcast', { type: 'CLIENT_DISCONNECTED', clientId });
     }
+  }
+}
+
+export class AppError extends Error {
+  constructor(
+    public statusCode: ContentfulStatusCode,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'AppError';
   }
 }

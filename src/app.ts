@@ -8,6 +8,7 @@ import { globalEventsRouter } from './modules/events.controller';
 import { filesRouter } from './modules/shared/files.controller';
 
 import { getLaunchedMode } from './utils';
+import { AppError } from './honoHelpers';
 
 const app = new Hono();
 
@@ -26,6 +27,21 @@ app.route('/api/pushes', pushesRouter);
 app.route('/api/device-state', deviceStateRouter);
 app.route('/api/events', globalEventsRouter);
 app.route('/api/shared', filesRouter);
+
+app.onError((err, c) => {
+  if (err instanceof AppError) {
+    return c.json({ error: err.message }, err.statusCode);
+  }
+
+  console.error('[Unhandled API Error]:', err);
+  return c.json(
+    {
+      error: 'Internal Server Error',
+      details: err.message,
+    },
+    500,
+  );
+})
 
 export default app;
 

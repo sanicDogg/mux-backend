@@ -23,43 +23,43 @@ const pushesService = new PushesService();
 
 const deviceStateService = new DeviceStateService();
 
-// HTTP Post from Android route
+const mapIncomingPushToPayload = (
+  item: Partial<IncomingPushItem>,
+): ProcessedPushItem => {
+  if (!item.id || !item.packageName) {
+    throw new Error('Missing required fields: id or packageName');
+  }
+
+  return {
+    id: item.id,
+    packageName: item.packageName,
+    appName: item.appName || 'Unknown',
+    title: item.title || '',
+    text: item.text || item.bigText || item.subText || '',
+    subText: item.subText || null,
+    bigText: item.bigText || null,
+    postTime: item.postTime || Date.now(),
+    timestampIso: item.timestampIso || new Date().toISOString(),
+    channelId: item.channelId || null,
+    notificationKey: item.notificationKey || null,
+    isOngoing: item.isOngoing ?? false,
+    // we adding device-state here to reduce battery impact
+    // (both notif and state comes in one HTTP request)
+    deviceState: item.deviceState
+      ? {
+        ...mapAndValidateDeviceState(item.deviceState),
+        trigger: item.deviceState.trigger || 'NOTIFICATION',
+      }
+      : null,
+  };
+};
+
+// POST /pushes
 pushesRouter.post(
   '/',
   createBatchHandler<IncomingPushItem, ProcessedPushItem>({
     logLabel: 'Pushes API',
-    validateAndMap: (item): ProcessedPushItem => {
-      console.log('pushesRouter_validateAndMap');
-      console.log(item);
-      console.log('-pushesRouter_validateAndMap-');
-
-      if (!item.id || !item.packageName) {
-        throw new Error('Missing required fields: id or packageName');
-      }
-      return {
-        id: item.id,
-        packageName: item.packageName,
-        appName: item.appName || 'Unknown',
-        title: item.title || '',
-        text: item.text || item.bigText || item.subText || '',
-        subText: item.subText || null,
-        bigText: item.bigText || null,
-        postTime: item.postTime || Date.now(),
-        timestampIso: item.timestampIso || new Date().toISOString(),
-        channelId: item.channelId || null,
-        notificationKey: item.notificationKey || null,
-        isOngoing: item.isOngoing ?? false,
-
-        // we adding device-state here to reduce battery impact 
-        // (both notif and state comes in one HTTP request)
-        deviceState: item.deviceState 
-          ? {
-            ...mapAndValidateDeviceState(item.deviceState),
-            trigger: item.deviceState.trigger || 'NOTIFICATION',
-          }
-          : null,
-      };
-    },
+    validateAndMap: mapIncomingPushToPayload,
     onProcessItem: async (payload) => {
       const { deviceState, ...pushData } = payload;
 
@@ -78,34 +78,25 @@ pushesRouter.post(
   }),
 );
 
+// GET /pushes
 pushesRouter.get('/', async (c) => {
   const list = await pushesService.getAllPushes();
   return c.json(list);
 });
 
+// DELETE /pushes
 pushesRouter.delete('/', async (c) => {
-  try {
-    await pushesService.deleteAllPushes();
-    globalEventEmitter.emit('broadcast', { type: 'NOTIF_CLEAR_ALL' });
-    return c.json({ success: true, message: 'All notifications deleted' });
-  } catch (error) {
-    return c.json({
-      error: 'Internal Server Error',
-      details: (error as Error).message,
-    }, 500);
-  }
+  await pushesService.deleteAllPushes();
+  globalEventEmitter.emit('broadcast', { type: 'NOTIF_CLEAR_ALL' });
+
+  return c.json({ success: true, message: 'All notifications deleted' });
 });
 
+// DELETE /pushes/:id
 pushesRouter.delete('/:id', async (c) => {
   const id = c.req.param('id');
-  try {
-    await pushesService.deletePushById(id);
-    globalEventEmitter.emit('broadcast', { type: 'NOTIF_DELETED', id });
-    return c.json({ success: true, message: `Notification ${id} deleted` });
-  } catch (error) {
-    return c.json({
-      error: 'Internal Server Error',
-      details: (error as Error).message,
-    }, 500);
-  }
+  await pushesService.deletePushById(id);
+  globalEventEmitter.emit('broadcast', { type: 'NOTIF_DELETED', id });
+
+  return c.json({ success: true, message: `Notification ${id} deleted` });
 });
