@@ -6,6 +6,7 @@ import { broadcast } from '../events.controller';
 import { createBatchHandler } from '../common/createBatchHandler';
 import {
   mapAndValidateDeviceState,
+  saveAndBroadcastDeviceState,
   SINGLE_DEVICE_ID,
 } from '../common/deviceState.shared';
 import { AppError } from '../../honoHelpers';
@@ -24,21 +25,7 @@ deviceStateRouter.post(
     logLabel: 'DeviceState API',
     validateAndMap: mapAndValidateDeviceState,
     onProcessItem: async (payload) => {
-      const { cleanState, newClipboardEntry } = await deviceStateService
-        .saveDeviceState(payload);
-
-      broadcast({
-        ...cleanState,
-        type: 'DEVICE_STATE',
-        deviceId: SINGLE_DEVICE_ID,
-      });
-
-      if (newClipboardEntry) {
-        broadcast({
-          type: 'CLIPBOARD_UPDATED',
-          data: newClipboardEntry,
-        });
-      }
+      await saveAndBroadcastDeviceState(payload);
     },
   }),
 );

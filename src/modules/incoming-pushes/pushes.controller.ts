@@ -6,9 +6,8 @@ import { broadcast } from '../events.controller';
 import { createBatchHandler } from '../common/createBatchHandler';
 import {
   mapAndValidateDeviceState,
-  SINGLE_DEVICE_ID,
+  saveAndBroadcastDeviceState,
 } from '../common/deviceState.shared';
-import { DeviceStateService } from '../device-state/deviceState.service';
 import type { NotificationPayload } from '../../db/schema';
 import type { UnvalidatedDeviceState } from '../common/deviceState.shared';
 
@@ -24,7 +23,6 @@ interface ProcessedPushItem extends NotificationPayload {
 export const pushesRouter = new Hono();
 const pushesService = new PushesService();
 
-const deviceStateService = new DeviceStateService();
 
 const mapIncomingPushToPayload = (
   item: Partial<IncomingPushItem>,
@@ -70,21 +68,7 @@ pushesRouter.post(
       broadcast({ ...pushData, type: 'NOTIF' });
 
       if (deviceState) {
-        const { cleanState, newClipboardEntry } = await deviceStateService
-          .saveDeviceState(deviceState);
-
-        broadcast({
-          ...cleanState,
-          type: 'DEVICE_STATE',
-          deviceId: SINGLE_DEVICE_ID,
-        });
-
-        if (newClipboardEntry) {
-          broadcast({
-            type: 'CLIPBOARD_UPDATED',
-            data: newClipboardEntry,
-          });
-        }
+        await saveAndBroadcastDeviceState(deviceState);
       }
     },
   }),
