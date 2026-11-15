@@ -7,6 +7,7 @@ import { stream } from 'hono/streaming';
 import { filesService } from './files.service';
 import { broadcast } from '../events.controller';
 import { AppError } from '../../honoHelpers';
+import { createDeleteAllHandler, createDeleteByIdHandler } from '../common/routeHelpers';
 import type { BroadcastFileItem } from '../events.controller';
 
 export const filesRouter = new Hono();
@@ -92,28 +93,22 @@ filesRouter.get('/download/:id', async (c) => {
 });
 
 // DELETE /shared/all
-filesRouter.delete('/all', async (c) => {
-  const success = await filesService.deleteAllFiles();
-
-  if (!success) {
-    throw new AppError(500, 'Failed to clear storage');
-  }
-
-  broadcast({ type: 'FILE_LIST_UPDATED', files: [] });
-
-  return c.json({ success: true, message: 'All files deleted successfully' });
-});
+filesRouter.delete(
+  '/all',
+  createDeleteAllHandler({
+    deleteFn: () => filesService.deleteAllFiles(),
+    event: { type: 'FILE_LIST_UPDATED', files: [] },
+    successMessage: 'All files deleted successfully',
+  }),
+);
 
 // DELETE /shared/:id
-filesRouter.delete('/:id', async (c) => {
-  const id = c.req.param('id');
-  const deleted = await filesService.deleteFile(id);
-
-  if (!deleted) {
-    throw new AppError(404, 'File not found');
-  }
-
-  broadcast({ type: 'FILE_DELETED', fileId: id });
-
-  return c.json({ success: true, message: 'File deleted successfully' });
-});
+filesRouter.delete(
+  '/:id',
+  createDeleteByIdHandler({
+    deleteFn: (id) => filesService.deleteFile(id),
+    getEvent: (id) => ({ type: 'FILE_DELETED', fileId: id }),
+    notFoundMessage: 'File not found',
+    successMessage: 'File deleted successfully',
+  }),
+);

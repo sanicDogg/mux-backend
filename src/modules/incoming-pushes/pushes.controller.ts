@@ -8,6 +8,7 @@ import {
   mapAndValidateDeviceState,
   saveAndBroadcastDeviceState,
 } from '../common/deviceState.shared';
+import { createDeleteAllHandler, createDeleteByIdHandler } from '../common/routeHelpers';
 import type { NotificationPayload } from '../../db/schema';
 import type { UnvalidatedDeviceState } from '../common/deviceState.shared';
 
@@ -80,19 +81,24 @@ pushesRouter.get('/', async (c) => {
   return c.json(list);
 });
 
-// DELETE /pushes
-pushesRouter.delete('/', async (c) => {
-  await pushesService.deleteAllPushes();
-  broadcast({ type: 'NOTIF_CLEAR_ALL' });
+// DELETE /pushes (all)
+pushesRouter.delete(
+  '/',
+  createDeleteAllHandler({
+    deleteFn: () => pushesService.deleteAllPushes(),
+    event: { type: 'NOTIF_CLEAR_ALL' },
+    successMessage: 'All notifications deleted',
+  }),
+);
 
-  return c.json({ success: true, message: 'All notifications deleted' });
-});
 
 // DELETE /pushes/:id
-pushesRouter.delete('/:id', async (c) => {
-  const id = c.req.param('id');
-  await pushesService.deletePushById(id);
-  broadcast({ type: 'NOTIF_DELETED', id });
-
-  return c.json({ success: true, message: `Notification ${id} deleted` });
-});
+pushesRouter.delete(
+  '/:id',
+  createDeleteByIdHandler({
+    deleteFn: (id) => pushesService.deletePushById(id),
+    getEvent: (id) => ({ type: 'NOTIF_DELETED', id }),
+    notFoundMessage: 'Notification not found',
+    successMessage: (id) => `Notification ${id} deleted`,
+  }),
+);

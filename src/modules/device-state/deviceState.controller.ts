@@ -2,14 +2,17 @@
 
 import { Hono } from 'hono';
 import { DeviceStateService } from './deviceState.service';
-import { broadcast } from '../events.controller';
 import { createBatchHandler } from '../common/createBatchHandler';
 import {
   mapAndValidateDeviceState,
   saveAndBroadcastDeviceState,
   SINGLE_DEVICE_ID,
 } from '../common/deviceState.shared';
-import { AppError } from '../../honoHelpers';
+import {
+  createDeleteAllHandler,
+  createDeleteByIdHandler,
+  parseNumericId,
+} from '../common/routeHelpers';
 import type { IncomingDeviceState } from '../../db/schema';
 
 export const deviceStateRouter = new Hono();
@@ -36,15 +39,6 @@ deviceStateRouter.get('/', async (c) => {
   return c.json(state || { message: 'No state recorded yet' });
 });
 
-// DELETE /device-state
-deviceStateRouter.delete('/', async (c) => {
-  await deviceStateService.deleteDeviceState();
-
-  broadcast({ type: 'DEVICE_STATE_DELETED', deviceId: SINGLE_DEVICE_ID });
-
-  return c.json({ success: true, message: 'Device state cleared' });
-});
-
 // GET /device-state/clipboard
 deviceStateRouter.get('/clipboard', async (c) => {
   const rawLimit = Number(c.req.query('limit'));
@@ -56,29 +50,33 @@ deviceStateRouter.get('/clipboard', async (c) => {
   return c.json(history);
 });
 
+// DELETE /device-state (all)
+deviceStateRouter.delete(
+  '/',
+  createDeleteAllHandler({
+    deleteFn: () => deviceStateService.deleteDeviceState(),
+    event: { type: 'DEVICE_STATE_DELETED', deviceId: SINGLE_DEVICE_ID },
+    successMessage: 'Device state cleared',
+  }),
+);
+
 // DELETE /device-state/clipboard/:id
-deviceStateRouter.delete('/clipboard/:id', async (c) => {
-  const id = Number(c.req.param('id'));
-
-  if (!Number.isInteger(id) || id <= 0) {
-    throw new AppError(400, 'Invalid clipboard item ID');
-  }
-
-  await deviceStateService.deleteClipboardEntry(id);
-
-  broadcast({ type: 'CLIPBOARD_ITEM_DELETED', id });
-
-  return c.json({ success: true, message: 'Clipboard item deleted' });
-});
+deviceStateRouter.delete(
+  '/clipboard/:id',
+  createDeleteByIdHandler({
+    parseId: parseNumericId,
+    deleteFn: (id) => deviceStateService.deleteClipboardEntry(id),
+    getEvent: (id) => ({ type: 'CLIPBOARD_ITEM_DELETED', id }),
+    notFoundMessage: 'Clipboard entry not found',
+  }),
+);
 
 // DELETE /device-state/clipboard
-deviceStateRouter.delete('/clipboard', async (c) => {
-  await deviceStateService.clearAllClipboard();
-
-  broadcast({
-    type: 'CLIPBOARD_ALL_CLEARED',
-    deviceId: SINGLE_DEVICE_ID,
-  });
-
-  return c.json({ success: true, message: 'Clipboard history cleared' });
-});
+deviceStateRouter.delete(
+  '/clipboard',
+  createDeleteAllHandler({
+    deleteFn: () => deviceStateService.clearAllClipboard(),
+    event: { type: 'CLIPBOARD_ALL_CLEARED', deviceId: SINGLE_DEVICE_ID },
+    successMessage: 'Clipboard cleared',
+  }),
+);
