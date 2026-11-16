@@ -2,56 +2,37 @@
 
 import { db } from '../../db';
 import { pushes } from '../../db/schema';
-import { desc, eq } from 'drizzle-orm';
+import { desc } from 'drizzle-orm';
+import { createCrudHelpers, withDbLogging } from '../common/dbHelpers';
 import type { NotificationPayload } from '../../db/schema';
 
+const pushesCrud = createCrudHelpers<typeof pushes, string>(
+  pushes,
+  pushes.id,
+  'push',
+);
+
 export class PushesService {
-  async savePush(payload: NotificationPayload) {
-    try {
-      await db
-        .insert(pushes)
-        .values(payload)
-        .onConflictDoUpdate({
-          target: pushes.id,
-          set: payload,
-        });
-      console.log(`[DB] Updated or saved push from ${payload.appName}`);
-      return { success: true };
-    } catch (error) {
-      console.error('[DB_ERROR] Failed to save push with device state:', error);
-      throw error;
-    }
+  savePush(payload: NotificationPayload) {
+    return withDbLogging(
+      `Failed to save push from ${payload.appName}`,
+      () =>
+        db
+          .insert(pushes)
+          .values(payload)
+          .onConflictDoUpdate({ target: pushes.id, set: payload }),
+      `Updated or saved push from ${payload.appName}`,
+    );
   }
 
-  async getAllPushes() {
-    try {
-      return await db.select().from(pushes).orderBy(desc(pushes.postTime))
-        .limit(50);
-    } catch (error) {
-      console.error('[DB_ERROR] Failed to fetch pushes:', error);
-      return [];
-    }
+  getAllPushes(limit = 50) {
+    return withDbLogging(
+      'Failed to fetch pushes',
+      () =>
+        db.select().from(pushes).orderBy(desc(pushes.postTime)).limit(limit),
+    );
   }
 
-  async deletePushById(id: string) {
-    try {
-      await db.delete(pushes).where(eq(pushes.id, id));
-      console.log(`[DB] Deleted push with ID: ${id}`);
-      return { success: true };
-    } catch (error) {
-      console.error(`[DB_ERROR] Failed to delete push ${id}:`, error);
-      throw error;
-    }
-  }
-
-  async deleteAllPushes() {
-    try {
-      await db.delete(pushes);
-      console.log('[DB] All pushes cleared from database');
-      return { success: true };
-    } catch (error) {
-      console.error('[DB_ERROR] Failed to clear pushes:', error);
-      throw error;
-    }
-  }
+  deletePushById = pushesCrud.deleteById;
+  deleteAllPushes = () => pushesCrud.deleteAll();
 }

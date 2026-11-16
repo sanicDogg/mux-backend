@@ -1,121 +1,80 @@
 // src/modules/files/files.service.ts
-
-import * as fs from 'fs/promises';
 import * as path from 'path';
-
 import { db } from '../../db';
 import { sharedFiles } from '../../db/schema';
-import { eq } from 'drizzle-orm';
+import { createCrudHelpers, withDbLogging } from '../common/dbHelpers';
+import { createDiskStorage } from '../common/fileStorageHelpers';
 
 const UPLOAD_DIR = path.join(process.cwd(), 'uploads');
-console.log('upload_dir:', UPLOAD_DIR);
+const storage = createDiskStorage(UPLOAD_DIR);
+
+const filesCrud = createCrudHelpers<typeof sharedFiles, string>(
+  sharedFiles,
+  sharedFiles.id,
+  'file',
+);
 
 export class FilesService {
-  constructor() {
-    fs.mkdir(UPLOAD_DIR, { recursive: true }).catch(console.error);
+  getAllFiles() {
+    return withDbLogging('Failed to fetch files', () =>
+      db.select().from(sharedFiles),
+    );
   }
 
-  async getAllFiles() {
-    try {
-      return await db.select().from(sharedFiles).execute();
-    } catch (error) {
-      console.error('[DB_ERROR] Failed to fetch files:', error);
-      throw error;
-    }
-  }
-
-  async getFileById(id: string) {
-    try {
-      const result = await db.select().from(sharedFiles).where(
-        eq(sharedFiles.id, id),
-      ).execute();
-      return result[0] || null;
-    } catch (error) {
-      console.error(`[DB_ERROR] Failed to fetch file ${id}:`, error);
-      throw error;
-    }
-  }
+  getFileById = filesCrud.findById;
 
   async saveSingleFile(file: File) {
     const fileId = crypto.randomUUID();
-    const extension = path.extname(file.name);
-    const storageName = `${fileId}${extension}`;
-    const filePath = path.join(UPLOAD_DIR, storageName);
-
-    let isFileWritten = false;
+    let savedPath: string | null = null;
 
     try {
-      const arrayBuffer = await file.arrayBuffer();
-      await fs.writeFile(filePath, Buffer.from(arrayBuffer));
-      isFileWritten = true;
+      savedPath = await storage.saveFile(file, fileId);
 
-      const [dbFile] = await db.insert(sharedFiles).values({
-        id: fileId,
-        name: file.name,
-        size: file.size,
-        mimeType: file.type,
-        path: filePath,
-        createdAt: Date.now(),
-      }).returning();
+      return await withDbLogging(
+        `Failed to insert metadata for "${file.name}"`,
+        async () => {
+          const [dbFile] = await db
+            .insert(sharedFiles)
+            .values({
+              id: fileId,
+              name: file.name,
+              size: file.size,
+              mimeType: file.type,
+              path: savedPath!,
+              createdAt: Date.now(),
+            })
+            .returning();
 
-      if (!dbFile) {
-        throw new Error('Database insert returned empty result');
-      }
+          if (!dbFile) {
+            throw new Error('Database insert returned empty result');
+          }
 
-      console.log(
-        `[DB] File saved successfully: ${dbFile.name} (${dbFile.id})`,
+          return dbFile;
+        },
+        `File saved: ${file.name} (${fileId})`,
       );
-      return dbFile;
     } catch (error) {
-      console.error(
-        `[FilesService Error] Failed to save file "${file.name}":`,
-        error,
-      );
-
-      // If we wrote file, but DB insert failed - delete junk
-      if (isFileWritten) {
-        try {
-          await fs.unlink(filePath);
-        } catch (unlinkError) {
-          console.error(
-            `[FilesService Cleanup Error] Could not delete orphaned file ${filePath}:`,
-            unlinkError,
-          );
-        }
+      console.error(`[FilesService] Upload failed for "${file.name}":`, error);
+      if (savedPath) {
+        await storage.removeFile(savedPath);
       }
-
       return undefined;
     }
   }
 
-  async deleteFile(id: string) {
+  async deleteFile(id: string): Promise<boolean> {
     const file = await this.getFileById(id);
     if (!file) return false;
 
-    try {
-      await fs.unlink(file.path);
-    } catch (err) {
-      console.warn(
-        `[IO_WARN] Local file not found on disk during deletion: ${file.path}`,
-      );
-    }
-
-    await db.delete(sharedFiles).where(eq(sharedFiles.id, id)).execute();
-    console.log(`[DB] File metadata removed: ${id}`);
-    return true;
+    await storage.removeFile(file.path);
+    return filesCrud.deleteById(id);
   }
 
   async deleteAllFiles(): Promise<boolean> {
     const allFiles = await this.getAllFiles();
-    for (const file of allFiles) {
-      try {
-        await fs.unlink(file.path);
-      } catch (e) {
-        console.error(`Cannot remove file from disk: ${file.path}`, e);
-      }
-    }
-    await db.delete(sharedFiles).execute();
-    return true;
+    await storage.removeMany(allFiles.map((f) => f.path));
+
+    return filesCrud.deleteAll();
   }
 }
 

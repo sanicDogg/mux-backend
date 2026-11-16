@@ -2,43 +2,49 @@ import { db } from '../../db';
 import { clipboardHistory, deviceState } from '../../db/schema';
 import { desc, eq } from 'drizzle-orm';
 import { SINGLE_DEVICE_ID } from '../common/deviceState.shared';
+import {
+  createCrudHelpers,
+  deleteAllEntities,
+  findEntityById,
+  withDbLogging,
+} from '../common/dbHelpers';
 import type { ClipboardEntry, IncomingDeviceState } from '../../db/schema';
 
+const clipboardCrud = createCrudHelpers<typeof clipboardHistory, number>(
+  clipboardHistory,
+  clipboardHistory.id,
+  'clipboard entry',
+);
+
+const normalizeTimestamp = (value: string | number): number => {
+  const parsed = typeof value === 'string' ? Date.parse(value) : value;
+  return Number.isNaN(parsed) ? Date.now() : parsed;
+};
+
 export class DeviceStateService {
-  async saveDeviceState(payload: IncomingDeviceState) {
-    try {
+  saveDeviceState(payload: IncomingDeviceState) {
+    return withDbLogging('Failed to save device state', async () => {
       const { clipboardText, clipboardCapturedAt, ...cleanState } = payload;
-
-      const dataToSave = {
-        ...cleanState,
-        deviceId: SINGLE_DEVICE_ID,
-      };
-
-      const { deviceId, ...fieldsToUpdate } = dataToSave;
 
       await db
         .insert(deviceState)
-        .values(dataToSave)
+        .values({ ...cleanState, deviceId: SINGLE_DEVICE_ID })
         .onConflictDoUpdate({
           target: deviceState.deviceId,
-          set: fieldsToUpdate,
+          set: cleanState,
         });
 
-      let newClipboardEntry = null;
-      if (clipboardText) {
-        newClipboardEntry = await this.saveClipboardHistory(
+      const newClipboardEntry = clipboardText
+        ? await this.saveClipboardHistory(
           SINGLE_DEVICE_ID,
           clipboardText,
           clipboardCapturedAt ?? payload.timestamp,
-        );
-      }
+        )
+        : null;
 
-      console.log(`[DB] Updated state for the single device`);
+      console.log('[DB] Updated state for the single device');
       return { success: true, cleanState, newClipboardEntry };
-    } catch (error) {
-      console.error('[DB_ERROR] Failed to save device state:', error);
-      throw error;
-    }
+    });
   }
 
   private async saveClipboardHistory(
@@ -46,15 +52,8 @@ export class DeviceStateService {
     text: string,
     capturedAt: string | number,
   ): Promise<ClipboardEntry | null> {
-    const parsedTime = typeof capturedAt === 'string'
-      ? Date.parse(capturedAt)
-      : capturedAt;
-    const normalizedCapturedAt = Number.isNaN(parsedTime)
-      ? Date.now()
-      : parsedTime;
-
     const [lastEntry] = await db
-      .select()
+      .select({ text: clipboardHistory.text })
       .from(clipboardHistory)
       .where(eq(clipboardHistory.deviceId, deviceId))
       .orderBy(desc(clipboardHistory.id))
@@ -69,7 +68,7 @@ export class DeviceStateService {
       .values({
         deviceId,
         text,
-        capturedAt: normalizedCapturedAt,
+        capturedAt: normalizeTimestamp(capturedAt),
       })
       .returning();
 
@@ -82,93 +81,43 @@ export class DeviceStateService {
     return inserted;
   }
 
-  async getClipboardHistory(limit = 50) {
-    return await db
-      .select()
-      .from(clipboardHistory)
-      .where(eq(clipboardHistory.deviceId, SINGLE_DEVICE_ID))
-      .orderBy(desc(clipboardHistory.id))
-      .limit(limit);
-  }
-
-  async getSingleDeviceState() {
-    try {
-      const result = await db
+  getClipboardHistory(limit = 50) {
+    return withDbLogging('Failed to fetch clipboard history', () =>
+      db
         .select()
-        .from(deviceState)
-        .where(eq(deviceState.deviceId, SINGLE_DEVICE_ID));
-
-      return result[0] || null;
-    } catch (error) {
-      console.error('[DB_ERROR] Failed to fetch device state:', error);
-      return null;
-    }
-  }
-
-  async deleteDeviceState() {
-    try {
-      await db.delete(deviceState).where(
-        eq(deviceState.deviceId, SINGLE_DEVICE_ID),
-      );
-      console.log(`[DB] Device state cleared`);
-      return { success: true };
-    } catch (error) {
-      console.error('[DB_ERROR] Failed to delete device state:', error);
-      throw error;
-    }
-  }
-
-  async deleteLastClipboardEntry() {
-    try {
-      const [lastEntry] = await db
-        .select({ id: clipboardHistory.id })
         .from(clipboardHistory)
         .where(eq(clipboardHistory.deviceId, SINGLE_DEVICE_ID))
         .orderBy(desc(clipboardHistory.id))
-        .limit(1);
-
-      if (lastEntry) {
-        await db
-          .delete(clipboardHistory)
-          .where(eq(clipboardHistory.id, lastEntry.id));
-      }
-
-      console.log('[DB] Last clipboard entry deleted');
-      return { success: true };
-    } catch (error) {
-      console.error('[DB_ERROR] Failed to delete current clipboard:', error);
-      throw error;
-    }
+        .limit(limit));
   }
 
-  async deleteClipboardEntry(id: number) {
-    try {
-      await db
-        .delete(clipboardHistory)
-        .where(eq(clipboardHistory.id, id));
-
-      console.log(`[DB] Deleted clipboard entry #${id}`);
-      return { success: true };
-    } catch (error) {
-      console.error(
-        `[DB_ERROR] Failed to delete clipboard entry #${id}:`,
-        error,
-      );
-      throw error;
-    }
+  getSingleDeviceState() {
+    return findEntityById(
+      deviceState,
+      deviceState.deviceId,
+      SINGLE_DEVICE_ID,
+      'device state',
+    );
   }
 
-  async clearAllClipboard() {
-    try {
-      await db
-        .delete(clipboardHistory)
-        .where(eq(clipboardHistory.deviceId, SINGLE_DEVICE_ID));
+  deleteDeviceState() {
+    return deleteAllEntities(
+      deviceState,
+      'device state',
+      eq(deviceState.deviceId, SINGLE_DEVICE_ID),
+    );
+  }
 
-      console.log('[DB] All clipboard history cleared');
-      return { success: true };
-    } catch (error) {
-      console.error('[DB_ERROR] Failed to clear all clipboard history:', error);
-      throw error;
-    }
+  deleteClipboardEntry(id: number) {
+    return clipboardCrud.deleteById(
+      id,
+      eq(clipboardHistory.deviceId, SINGLE_DEVICE_ID),
+    );
+  }
+
+  clearAllClipboard() {
+    return clipboardCrud.deleteAll(
+      eq(clipboardHistory.deviceId, SINGLE_DEVICE_ID),
+    );
   }
 }
