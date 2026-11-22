@@ -21,6 +21,7 @@ export function mapAndValidateDeviceState(
     isWifiConnected: item.isWifiConnected,
     wifiName: item.wifiName || null,
     isCellularConnected: item.isCellularConnected ?? false,
+    cellularTechnology: item.cellularTechnology ?? '',
     signalStrength: item.signalStrength || 'NONE',
     cellularOperator: item.cellularOperator || null,
     cellularOperators: item.cellularOperators || [],
