@@ -7,7 +7,11 @@ import { stream } from 'hono/streaming';
 import { filesService } from './files.service';
 import { broadcast } from '../events.controller';
 import { AppError } from '../../honoHelpers';
-import { createDeleteAllHandler, createDeleteByIdHandler } from '../common/routeHelpers';
+import {
+  createDeleteAllHandler,
+  createDeleteByIdHandler,
+} from '../common/routeHelpers';
+import { getPreviewMimeType } from './files.utils';
 import type { BroadcastFileItem } from '../events.controller';
 
 export const filesRouter = new Hono();
@@ -72,18 +76,34 @@ filesRouter.post('/upload', async (c) => {
 // GET /shared/download/:id
 filesRouter.get('/download/:id', async (c) => {
   const id = c.req.param('id');
+  const isInline = c.req.query('inline') === 'true';
   const file = await filesService.getFileById(id);
 
   if (!file) {
     throw new AppError(404, 'File not found');
   }
 
-  c.header('Content-Type', file.mimeType);
+  const contentType = isInline
+    ? getPreviewMimeType(file.mimeType, file.name)
+    : file.mimeType;
+
+  const dispositionType = isInline ? 'inline' : 'attachment';
+
+  c.header('Content-Type', contentType);
   c.header(
     'Content-Disposition',
-    `attachment; filename*=UTF-8''${encodeURIComponent(file.name)}`,
+    `${dispositionType}; filename*=UTF-8''${encodeURIComponent(file.name)}`,
   );
   c.header('Content-Length', file.size.toString());
+
+  // Defend from XSS
+  if (isInline) {
+    c.header('X-Content-Type-Options', 'nosniff');
+    c.header(
+      'Content-Security-Policy',
+      "default-src 'none'; style-src 'unsafe-inline';",
+    );
+  }
 
   return stream(c, async (stream) => {
     const nodeStream = createReadStream(file.path);
