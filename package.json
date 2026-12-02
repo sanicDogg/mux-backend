@@ -4,6 +4,9 @@
   "description": "A server for Mux Android",
   "main": "dist/app.js",
   "type": "module",
+  "engines": {
+    "node": ">=22.0.0"
+  },
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "dev": "tsx --watch src/app.ts",
@@ -25,12 +28,12 @@
   "homepage": "https://github.com/sanicDogg/android-notification-server#readme",
   "dependencies": {
     "@hono/node-server": "^2.1.6",
-    "drizzle-orm": "^1.0.0-rc.5",
+    "drizzle-orm": "^1.0.0-rc.6",
     "hono": "^4.13.16"
   },
   "devDependencies": {
     "@types/node": "^22.20.5",
-    "drizzle-kit": "^1.0.0-rc.5",
+    "drizzle-kit": "^1.0.0-rc.6",
     "tsup": "^8.5.1",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
