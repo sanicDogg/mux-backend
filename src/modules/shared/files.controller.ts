@@ -1,9 +1,6 @@
 // src/modules/shared/files.controller.ts
-
-import { createReadStream } from 'fs';
-import { Readable } from 'stream';
+import * as path from 'path';
 import { Hono } from 'hono';
-import { stream } from 'hono/streaming';
 import { filesService } from './files.service';
 import { broadcast } from '../events.controller';
 import { AppError } from '../../honoHelpers';
@@ -89,12 +86,13 @@ filesRouter.get('/download/:id', async (c) => {
 
   const dispositionType = isInline ? 'inline' : 'attachment';
 
+  const diskFileName = path.basename(file.path);
+
   c.header('Content-Type', contentType);
   c.header(
     'Content-Disposition',
     `${dispositionType}; filename*=UTF-8''${encodeURIComponent(file.name)}`,
   );
-  c.header('Content-Length', file.size.toString());
 
   // Defend from XSS
   if (isInline) {
@@ -105,11 +103,10 @@ filesRouter.get('/download/:id', async (c) => {
     );
   }
 
-  return stream(c, async (stream) => {
-    const nodeStream = createReadStream(file.path);
-    const webStream = Readable.toWeb(nodeStream) as ReadableStream;
-    await stream.pipe(webStream);
-  });
+  // hand over control to Nginx
+  c.header('X-Accel-Redirect', `/internal-uploads/${diskFileName}`);
+
+  return c.body(null);
 });
 
 // DELETE /shared/all
