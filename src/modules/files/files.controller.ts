@@ -24,7 +24,7 @@ const mapFileToDto = (file: {
   size: file.size,
 });
 
-// GET /shared/list
+// GET /files/list
 filesRouter.get('/list', async (c) => {
   const dbFiles = await filesService.getAllFiles();
   return c.json({
@@ -32,7 +32,7 @@ filesRouter.get('/list', async (c) => {
   });
 });
 
-// POST /shared/upload
+// POST /files/upload
 filesRouter.post('/upload', async (c) => {
   const body = await c.req.parseBody({ all: true });
   const filesInput = body['files'];
@@ -71,7 +71,7 @@ filesRouter.post('/upload', async (c) => {
   return c.json({ files: resultFiles });
 });
 
-// GET /shared/download/:id
+// GET /files/download/:id
 filesRouter.get('/download/:id', async (c) => {
   const id = c.req.param('id');
   const isInline = c.req.query('inline') === 'true';
@@ -110,7 +110,7 @@ filesRouter.get('/download/:id', async (c) => {
   return c.body(null);
 });
 
-// DELETE /shared/all
+// DELETE /files/all
 filesRouter.delete(
   '/all',
   createDeleteAllHandler({
@@ -120,7 +120,7 @@ filesRouter.delete(
   }),
 );
 
-// DELETE /shared/:id
+// DELETE /files/:id
 filesRouter.delete(
   '/:id',
   createDeleteByIdHandler({

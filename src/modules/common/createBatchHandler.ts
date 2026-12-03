@@ -1,4 +1,4 @@
-// shared/createBatchHandler.ts
+// createBatchHandler.ts
 import type { Context } from 'hono';
 
 interface BatchHandlerConfig<TInput, TPayload> {
@@ -34,10 +34,13 @@ export function createBatchHandler<TInput, TPayload>(
       return c.json({ success: true, status: 'Processed successfully' }, 201);
     } catch (error) {
       console.error(`[${config.logLabel} ERROR]`, (error as Error).message);
-      return c.json({
-        error: 'Bad Request',
-        details: (error as Error).message,
-      }, 400);
+      return c.json(
+        {
+          error: 'Bad Request',
+          details: (error as Error).message,
+        },
+        400,
+      );
     }
   };
 }

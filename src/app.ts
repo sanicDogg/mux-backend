@@ -27,7 +27,7 @@ app.use(
 app.route('/api/pushes', pushesRouter);
 app.route('/api/device-state', deviceStateRouter);
 app.route('/api/events', globalEventsRouter);
-app.route('/api/shared', filesRouter);
+app.route('/api/files', filesRouter);
 app.route('/api/shared-text', sharedTextRouter);
 
 app.onError((err, c) => {
@@ -47,7 +47,7 @@ app.onError((err, c) => {
 
 export default app;
 
-const options = { hostname: '127.0.0.1', port: 3000 };
+const options = { port: 3000 };
 serve({ fetch: app.fetch, ...options });
 console.log(
   '\n*** Running in %s mode with options: %o ***\n',
