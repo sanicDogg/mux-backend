@@ -5,7 +5,7 @@ import { logger } from 'hono/logger';
 import { pushesRouter } from './modules/incoming-pushes/pushes.controller';
 import { deviceStateRouter } from './modules/device-state/deviceState.controller';
 import { globalEventsRouter } from './modules/events.controller';
-import { filesRouter } from './modules/shared/files.controller';
+import { filesRouter } from './modules/files/files.controller';
 
 import { getLaunchedMode } from './utils';
 import { AppError } from './honoHelpers';
