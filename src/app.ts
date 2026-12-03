@@ -6,6 +6,7 @@ import { pushesRouter } from './modules/incoming-pushes/pushes.controller';
 import { deviceStateRouter } from './modules/device-state/deviceState.controller';
 import { globalEventsRouter } from './modules/events.controller';
 import { filesRouter } from './modules/files/files.controller';
+import { sharedTextRouter } from './modules/shared-text/sharedText.controller';
 
 import { getLaunchedMode } from './utils';
 import { AppError } from './honoHelpers';
@@ -27,6 +28,7 @@ app.route('/api/pushes', pushesRouter);
 app.route('/api/device-state', deviceStateRouter);
 app.route('/api/events', globalEventsRouter);
 app.route('/api/shared', filesRouter);
+app.route('/api/shared-text', sharedTextRouter);
 
 app.onError((err, c) => {
   if (err instanceof AppError) {
@@ -41,7 +43,7 @@ app.onError((err, c) => {
     },
     500,
   );
-})
+});
 
 export default app;
 

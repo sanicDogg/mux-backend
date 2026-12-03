@@ -61,6 +61,12 @@ export const clipboardHistory = sqliteTable('clipboard_history', {
   capturedAt: integer('captured_at').notNull(),
 });
 
+export const sharedText = sqliteTable('shared_text', {
+  id: text('id').primaryKey(),
+  content: text('content').notNull().default(''),
+  updatedAt: integer('updated_at').notNull(),
+});
+
 export type ClipboardEntry = typeof clipboardHistory.$inferSelect;
 export type NewClipboardEntry = typeof clipboardHistory.$inferInsert;
 
@@ -80,3 +86,5 @@ export type DeviceStateSnapshot = Omit<DeviceStatePayload, 'deviceId'>;
 export type CleanDeviceState = Omit<DeviceStatePayload, 'deviceId' | 'type'> & {
   type?: 'DEVICE_STATE';
 };
+
+export type SharedTextRecord = typeof sharedText.$inferSelect;

@@ -74,8 +74,14 @@ export type BroadcastEvent =
   // Shared Files
   | { type: 'FILE_ADDED'; file: BroadcastFileItem }
   | { type: 'FILE_LIST_UPDATED'; files: BroadcastFileItem[] }
-  | { type: 'FILE_DELETED'; fileId: string };
-
+  | { type: 'FILE_DELETED'; fileId: string }
+  // Shared Text
+  | {
+      type: 'SHARED_TEXT_UPDATED';
+      content: string;
+      updatedAt: number;
+      senderId?: string;
+    };
 
 export function broadcast(event: BroadcastEvent): void {
   globalEventEmitter.emit('broadcast', event);
