@@ -1,5 +1,5 @@
 {
-  "name": "android-notification-server",
+  "name": "mux-backend",
   "version": "1.0.0",
   "description": "A server for Mux Android",
   "main": "dist/app.js",
@@ -18,14 +18,14 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/sanicDogg/android-notification-server.git"
+    "url": "git+https://github.com/sanicDogg/mux-backend.git"
   },
   "author": "sait386@gmail.com",
   "license": "ISC",
   "bugs": {
-    "url": "https://github.com/sanicDogg/android-notification-server/issues"
+    "url": "https://github.com/sanicDogg/mux-backend/issues"
   },
-  "homepage": "https://github.com/sanicDogg/android-notification-server#readme",
+  "homepage": "https://github.com/sanicDogg/mux-backend#readme",
   "dependencies": {
     "@hono/node-server": "^2.1.6",
     "drizzle-orm": "^1.0.0-rc.6",

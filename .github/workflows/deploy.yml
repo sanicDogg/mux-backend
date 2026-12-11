@@ -6,8 +6,8 @@ on:
   workflow_dispatch:
 
 env:
-  TARGET_DIR: "/var/www/android-notification/backend"
-  DATABASE_DIR: "/var/www/android-notification/"
+  TARGET_DIR: "/var/www/mux/backend"
+  DATABASE_DIR: "/var/www/mux/"
 
 jobs:
   build-and-deploy:
@@ -69,7 +69,7 @@ jobs:
           module.exports = {
             apps: [
               {
-                name: 'android-notification-server',
+                name: 'mux-backend',
                 script: 'app.js',
                 cwd: '${{ env.TARGET_DIR }}',
                 env: {
