@@ -21,7 +21,7 @@
     "url": "git+https://github.com/sanicDogg/mux-backend.git"
   },
   "author": "sait386@gmail.com",
-  "license": "ISC",
+  "license": "MIT",
   "bugs": {
     "url": "https://github.com/sanicDogg/mux-backend/issues"
   },
