@@ -14,28 +14,47 @@ export const pushes = sqliteTable('pushes', {
   channelId: text('channel_id'),
   notificationKey: text('notification_key'),
   type: text('type').notNull().default('NOTIFICATION'),
-  isOngoing: integer('is_ongoing', { mode: 'boolean' }).notNull().default(false),
+  isOngoing: integer('is_ongoing', { mode: 'boolean' })
+    .notNull()
+    .default(false),
 });
 
 // Based on Kotlin model for Device State
 export const deviceState = sqliteTable('device_state', {
   deviceId: text('device_id').primaryKey(), // nothing_phone(1)
-  
+
   batteryLevel: integer('battery_level').notNull(),
-  isCharging: integer('is_charging', { mode: 'boolean' }).notNull().default(false),
+  isCharging: integer('is_charging', { mode: 'boolean' })
+    .notNull()
+    .default(false),
   isWifiConnected: integer('is_wifi_connected', { mode: 'boolean' }).notNull(),
   wifiName: text('wifi_name'),
-  isCellularConnected: integer('is_cellular_connected', { mode: 'boolean' }).notNull().default(false),
+  isCellularConnected: integer('is_cellular_connected', { mode: 'boolean' })
+    .notNull()
+    .default(false),
   signalStrength: text('signal_strength').notNull().default('none'),
   cellularOperator: text('cellular_operator'),
-  cellularOperators: text('cellular_operators', { mode: 'json' }).$type<string[]>().notNull().default([]),
+  cellularOperators: text('cellular_operators', { mode: 'json' })
+    .$type<string[]>()
+    .notNull()
+    .default([]),
   cellularTechnology: text('cellular_technology').notNull().default(''),
-  isAirplaneModeOn: integer('is_airplane_mode_on', { mode: 'boolean' }).notNull().default(false),
-  isBluetoothOn: integer('is_bluetooth_on', { mode: 'boolean' }).notNull().default(false),
+  isAirplaneModeOn: integer('is_airplane_mode_on', { mode: 'boolean' })
+    .notNull()
+    .default(false),
+  isBluetoothOn: integer('is_bluetooth_on', { mode: 'boolean' })
+    .notNull()
+    .default(false),
   bluetoothName: text('bluetooth_name').notNull().default(''),
-  isVpnActive: integer('is_vpn_active', { mode: 'boolean' }).notNull().default(false),
-  isMediaPlaying: integer('is_media_playing', { mode: 'boolean' }).notNull().default(false),
-  isHeadphonesConnected: integer('is_headphones_connected', { mode: 'boolean' }).notNull().default(false),
+  isVpnActive: integer('is_vpn_active', { mode: 'boolean' })
+    .notNull()
+    .default(false),
+  isMediaPlaying: integer('is_media_playing', { mode: 'boolean' })
+    .notNull()
+    .default(false),
+  isHeadphonesConnected: integer('is_headphones_connected', { mode: 'boolean' })
+    .notNull()
+    .default(false),
   volumeLevel: integer('volume_level').notNull().default(0),
   volumeMax: integer('volume_max').notNull().default(0),
   volumePercent: integer('volume_percent').notNull().default(0),
@@ -65,6 +84,14 @@ export const sharedText = sqliteTable('shared_text', {
   id: text('id').primaryKey(),
   content: text('content').notNull().default(''),
   updatedAt: integer('updated_at').notNull(),
+});
+
+export const fcmTokens = sqliteTable('fcm_tokens', {
+  deviceId: text('device_id').primaryKey(),
+  fcmToken: text('fcm_token').notNull(),
+  deviceModel: text('device_model'),
+  sdkInt: integer('sdk_int'),
+  syncedAt: integer('synced_at').notNull(),
 });
 
 export type ClipboardEntry = typeof clipboardHistory.$inferSelect;

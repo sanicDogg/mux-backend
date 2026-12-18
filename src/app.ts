@@ -7,6 +7,7 @@ import { deviceStateRouter } from './modules/device-state/deviceState.controller
 import { globalEventsRouter } from './modules/events.controller';
 import { filesRouter } from './modules/files/files.controller';
 import { sharedTextRouter } from './modules/shared-text/sharedText.controller';
+import { fcmRouter } from './modules/fcm/fcm.controller';
 
 import { getLaunchedMode } from './utils';
 import { AppError } from './honoHelpers';
@@ -29,6 +30,7 @@ app.route('/api/device-state', deviceStateRouter);
 app.route('/api/events', globalEventsRouter);
 app.route('/api/files', filesRouter);
 app.route('/api/shared-text', sharedTextRouter);
+app.route('/api/fcm-token', fcmRouter);
 
 app.onError((err, c) => {
   if (err instanceof AppError) {

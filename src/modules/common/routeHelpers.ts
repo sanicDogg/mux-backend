@@ -19,7 +19,6 @@ interface DeleteAllOptions {
   successMessage: string;
 }
 
-
 export function createDeleteByIdHandler<TId = string>(
   options: DeleteByIdOptions<TId>,
 ) {
@@ -40,9 +39,10 @@ export function createDeleteByIdHandler<TId = string>(
 
     broadcast(options.getEvent(id));
 
-    const message = typeof options.successMessage === 'function'
-      ? options.successMessage(id)
-      : options.successMessage ?? 'Deleted successfully';
+    const message =
+      typeof options.successMessage === 'function'
+        ? options.successMessage(id)
+        : (options.successMessage ?? 'Deleted successfully');
 
     return c.json({ success: true, message });
   };
@@ -75,4 +75,21 @@ function isOperationFailed(result: unknown): boolean {
     return result.success === false;
   }
   return false;
+}
+
+export async function readJsonBody(
+  c: Context,
+): Promise<Record<string, unknown>> {
+  let raw: unknown;
+  try {
+    raw = await c.req.json();
+  } catch {
+    throw new AppError(400, 'Invalid JSON body');
+  }
+
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    throw new AppError(400, 'Request body must be a JSON object');
+  }
+
+  return raw as Record<string, unknown>;
 }
