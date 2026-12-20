@@ -5,6 +5,7 @@ import { db } from '../../db';
 import { sharedFiles } from '../../db/schema';
 import { createCrudHelpers, withDbLogging } from '../common/dbHelpers';
 import { createDiskStorage } from '../common/fileStorageHelpers';
+import type { ParsedStreamFile } from './multipartStream';
 
 const UPLOAD_DIR = path.join(process.cwd(), 'uploads');
 const storage = createDiskStorage(UPLOAD_DIR);
@@ -76,6 +77,37 @@ export class FilesService {
     await storage.removeMany(allFiles.map((f) => f.path));
 
     return filesCrud.deleteAll();
+  }
+
+  async saveParsedFileMetadata(parsed: ParsedStreamFile) {
+    try {
+      return await withDbLogging(
+        `Failed to insert metadata for "${parsed.fileName}"`,
+        async () => {
+          const [dbFile] = await db
+            .insert(sharedFiles)
+            .values({
+              id: parsed.id,
+              name: parsed.fileName,
+              size: parsed.size,
+              mimeType: parsed.mimeType,
+              path: parsed.savedPath,
+              createdAt: Date.now(),
+            })
+            .returning();
+
+          if (!dbFile) {
+            throw new Error('Database insert returned empty result');
+          }
+
+          return dbFile;
+        },
+        `File saved: ${parsed.fileName} (${parsed.id})`,
+      );
+    } catch (error) {
+      await storage.removeFile(parsed.savedPath);
+      return undefined;
+    }
   }
 }
 

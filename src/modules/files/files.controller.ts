@@ -10,6 +10,7 @@ import {
   createDeleteByIdHandler,
 } from '../common/routeHelpers';
 import { getPreviewMimeType } from './files.utils';
+import { parseMultipartToDisk } from './multipartStream';
 import type { BroadcastFileItem } from '../events.controller';
 
 export const filesRouter = new Hono();
@@ -34,33 +35,30 @@ filesRouter.get('/list', async (c) => {
 
 // POST /files/upload
 filesRouter.post('/upload', async (c) => {
-  const body = await c.req.parseBody({ all: true });
-  const filesInput = body['files'];
-
-  if (!filesInput) {
+  const contentType = c.req.header('content-type') || '';
+  if (!contentType.includes('multipart/form-data') || !c.req.raw.body) {
     throw new AppError(400, 'No files uploaded');
   }
 
-  const filesArray = Array.isArray(filesInput) ? filesInput : [filesInput];
-  const validFiles = filesArray.filter((f): f is File => f instanceof File);
+  const uploadDir = path.join(process.cwd(), 'uploads');
+  const parsedFiles = await parseMultipartToDisk(
+    c.req.raw.body,
+    contentType,
+    uploadDir,
+  );
 
-  if (validFiles.length === 0) {
+  if (parsedFiles.length === 0) {
     throw new AppError(400, 'Invalid files format');
   }
 
   const resultFiles: BroadcastFileItem[] = [];
 
-  for (const file of validFiles) {
-    const dbFile = await filesService.saveSingleFile(file);
-
-    if (!dbFile) {
-      console.warn(`[Upload API]: Failed to save file ${file.name}`);
-      continue;
-    }
+  for (const parsed of parsedFiles) {
+    const dbFile = await filesService.saveParsedFileMetadata(parsed);
+    if (!dbFile) continue;
 
     const fileData = mapFileToDto(dbFile);
     resultFiles.push(fileData);
-
     broadcast({ type: 'FILE_ADDED', file: fileData });
   }
 
