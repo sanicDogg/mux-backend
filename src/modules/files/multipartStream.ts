@@ -66,7 +66,7 @@ export async function parseMultipartToDisk(
           const idx = buffer.indexOf(firstBoundaryBuf);
           if (idx === -1) break;
 
-          // Ждём, пока после boundary придут минимум 2 байта (\r\n или --)
+          // Wait until at least 2 bytes (\r\n or --) arrive following the boundary.
           if (buffer.length < idx + firstBoundaryBuf.length + 2) break;
 
           buffer = buffer.subarray(idx + firstBoundaryBuf.length);
@@ -144,7 +144,7 @@ export async function parseMultipartToDisk(
         if (state === 'BODY') {
           const bIdx = buffer.indexOf(boundaryBuf);
           if (bIdx !== -1) {
-            // Ждём, пока после boundary придут минимум 2 байта (\r\n или --)
+            // Wait for at least 2 bytes (\r\n or --) to arrive after the boundary.
             if (buffer.length < bIdx + boundaryBuf.length + 2) break;
 
             const dataPart = buffer.subarray(0, bIdx);
